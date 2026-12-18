@@ -1,0 +1,28 @@
+# sbt / Scala build output
+target/
+project/target/
+project/project/
+
+# Metals / Bloop / VS Code
+.metals/
+.bloop/
+.bsp/
+.vscode/
+metals.sbt
+
+# IntelliJ
+.idea/
+
+# chiseltest output
+test_run_dir/
+
+# Generated Verilog
+generated/
+*.v
+*.sv
+*.fir
+*.anno.json
+
+# OS files
+.DS_Store
+Thumbs.db
