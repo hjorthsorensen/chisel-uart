@@ -9,6 +9,23 @@ object UartTx {
   }
 }
 
+/** UART transmitter, 8N1 format (8 data bits, no parity, 1 stop bit).
+  *
+  * Sends one byte at a time on `tx`: a start bit (0), the 8 data bits LSB first,
+  * and a stop bit (1). Each bit lasts one baud period, timed by an internal
+  * [[BaudGenerator]].
+  *
+  * Handshake: a byte is accepted in the cycle where both `valid` and `ready` are high.
+  * `ready` is high only while the transmitter is idle, so `valid` is ignored while a
+  * frame is being sent. Accepting a byte restarts the baud generator, so the start
+  * bit always lasts a full bit period.
+  *
+  * `tx` is driven from a register, so it is glitch-free and changes one clock cycle
+  * after the internal state. The line is high (idle) after reset.
+  *
+  * @param clockHz system clock frequency in Hz
+  * @param baud    baud rate in bits per second, e.g. 115200
+  */
 class UartTx(clockHz: Int, baud: Int = 115200) extends Module {
   import UartTx.State._
   val io = IO(new Bundle {
@@ -42,10 +59,10 @@ class UartTx(clockHz: Int, baud: Int = 115200) extends Module {
     is(Idle) {
       io.ready := true.B
       when(io.valid) {
-        shiftReg   := io.bits
-        bitCounter := 0.U
+        shiftReg         := io.bits
+        bitCounter       := 0.U
         baudGen.io.clear := true.B
-        state := Start
+        state            := Start
 
       }
     }

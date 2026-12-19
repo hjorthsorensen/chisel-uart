@@ -14,6 +14,23 @@ class UartTxSpec extends AnyFlatSpec with ChiselScalatestTester {
     dut.io.valid.poke(false.B)
   }
 
+  def checkFrame(dut: UartTx, value: Int, divisor: Int = 10): Unit = {
+    // middle of start bit
+    dut.clock.step(divisor / 2)
+    dut.io.tx.expect(false.B)
+
+    // middle of each data bit, LSB first
+    for (i <- 0 until 8) {
+      val expectedBit = ((value >> i) & 1) == 1
+      dut.clock.step(divisor)
+      dut.io.tx.expect(expectedBit.B)
+    }
+
+    // middle of stop bit
+    dut.clock.step(divisor)
+    dut.io.tx.expect(true.B)
+  }
+
   it should "be idle after reset" in test(new UartTx(clockHz = 1000, baud = 100)) { dut =>
     dut.io.valid.poke(false.B)
     dut.io.tx.expect(true.B)
@@ -71,5 +88,35 @@ class UartTxSpec extends AnyFlatSpec with ChiselScalatestTester {
       dut.io.ready.expect(true.B)
       dut.clock.step()
     }
+  }
+
+  it should "send the correct frame" in test(new UartTx(clockHz = 1000, baud = 100)) { dut =>
+    val value = 3
+    sendByte(dut, value)
+    dut.clock.step(5)
+    dut.io.tx.expect(false.B)
+    for (i <- 0 until 8) {
+      val expectedBit = ((value >> i) & 1) == 1
+      dut.clock.step(10)
+      dut.io.tx.expect(expectedBit.B)
+    }
+    dut.clock.step(10)
+    dut.io.tx.expect(true.B)
+  }
+
+  it should "send two bytes back-to-back correctly" in test(new UartTx(clockHz = 1000, baud = 100)) { dut =>
+    dut.io.valid.poke(false.B)
+
+    // first byte
+    sendByte(dut, 0x5a)
+    checkFrame(dut, 0x5a)
+
+    // from the middle of the stop bit (cycle 96) to the end of the frame (cycle 101)
+    dut.clock.step(5)
+    dut.io.ready.expect(true.B)
+
+    // second byte, sent as soon as the tx is ready
+    sendByte(dut, 0xa5)
+    checkFrame(dut, 0xa5)
   }
 }
